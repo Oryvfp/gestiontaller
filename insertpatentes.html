@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FRENOS Móvil Patentes with OCR</title>
+    <title>FRENOS Móvil - Supabase</title>
     <style>
         :root {
             --primary-color: #0056b3;
@@ -11,7 +11,7 @@
             --success-color: #28a745;
             --success-hover: #218838;
             --danger-color: #dc3545;
-            --bg-color: #b6b9bd;
+            --bg-color: #f0f2f5;
             --card-bg: #ffffff;
             --text-color: #333333;
             --border-color: #ced4da;
@@ -60,7 +60,6 @@
         .edit-form { margin-top: 10px; padding: 10px; background: #fff; border: 1px solid #ced4da; border-radius: 8px; }
         .edit-form input { width: 100%; padding: 9px; margin: 4px 0 8px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 15px; }
 
-        .ocr-status { font-size: 12px; margin-top: 4px; color: #0056b3; font-weight: 500; min-height: 16px; }
         .record-list { margin-top: 20px; border-top: 1px solid #e9ecef; padding-top: 14px; }
         .record-list h3 { font-size: 15px; margin-bottom: 10px; color: #495057; display: flex; justify-content: space-between; align-items: center; }
         .search-patent { margin-bottom: 12px; }
@@ -85,12 +84,11 @@
 <body>
 
 <div class="container">
-    <h2>FRENOS MÓVIL PatentesOCR</h2>
+    <h2>FRENOS MÓVIL (Supabase)</h2>
     
     <div class="form-group">
         <label>Patente (NROPAT)</label>
         <input type="text" id="nropat" maxlength="10" placeholder="Ej: AA123BB" autocapitalize="characters" autocomplete="off" onblur="buscarDatosPatente()">
-        <div id="ocrStatus" class="ocr-status"></div>
     </div>
     
     <div class="form-group">
@@ -143,7 +141,7 @@
     <button type="button" class="btn btn-export" onclick="sincronizarConSupabase()">Sincronizar con Supabase ☁️</button>
     <button type="button" class="btn btn-new-day" onclick="iniciarNuevoDia()">Start New Day</button>
     <button type="button" class="btn btn-primary" onclick="mostrarPanelSupabase()">Conectar a Supabase</button>
-    <div id="supabasePanel" hidden style="margin-top:10px;padding:12px;border:1px solid #ced4da;border-radius:8px;background:#020a11; ;color:#dfe5eb">
+    <div id="supabasePanel" hidden style="margin-top:10px;padding:12px;border:1px solid #ced4da;border-radius:8px;background:#f8f9fa">
       <p style="font-size:13px;margin-bottom:8px">Ingresá el correo y la contraseña del usuario que creaste en Supabase. Se guardará la sesión en este teléfono.</p>
       <input id="supabaseEmail" type="email" autocomplete="username" placeholder="Correo electrónico" style="width:100%;padding:10px;margin-top:8px;border:1px solid #ced4da;border-radius:6px">
       <input id="supabasePassword" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;padding:10px;margin-top:8px;border:1px solid #ced4da;border-radius:6px">
@@ -355,7 +353,6 @@
             document.getElementById(id).value = '';
         });
         document.getElementById('buscarPatente').value = '';
-        document.getElementById('ocrStatus').textContent = '';
         ponerFechaActual();
         actualizarVista();
         actualizarListasAutocompletado();
@@ -388,64 +385,6 @@
         const campoFecha = document.getElementById('fecha');
         if (campoFecha && !campoFecha.value) {
             ponerFechaActual();
-        }
-    }
-
-    // OCR 100% nativo del navegador usando TextDetector API (Google ML Kit / Android Vision integrado en Chrome)
-    // Totalmente gratuito, sin librerías externas de pago ni descargas en la nube.
-    function extraerPatenteDesdeTexto(textoCrudo) {
-        const limpio = String(textoCrudo || '').toUpperCase().replace(/[^A-Z0-9\s-]/g, ' ');
-        // 1. Patente Mercosur Argentina: 2 letras + 3 números + 2 letras (ej: AA 123 BB -> AA123BB)
-        const mercosur = limpio.match(/\b([A-Z]{2})[\s-]*([0-9]{3})[\s-]*([A-Z]{2})\b/);
-        if (mercosur) return mercosur[1] + mercosur[2] + mercosur[3];
-
-        // 2. Patente Argentina anterior: 3 letras + 3 números (ej: ABC 123 -> ABC123)
-        const antigua = limpio.match(/\b([A-Z]{3})[\s-]*([0-9]{3})\b/);
-        if (antigua) return antigua[1] + antigua[2];
-
-        // 3. Respaldo: bloques alfanuméricos compactos de 6 o 7 caracteres
-        const tokens = limpio.replace(/[\s-]+/g, ' ').trim().split(' ');
-        for (const token of tokens) {
-            if ((token.length === 6 || token.length === 7) && /[A-Z]/.test(token) && /[0-9]/.test(token)) {
-                return token;
-            }
-        }
-        return '';
-    }
-
-    async function ejecutarOCRNativo(sourceCanvas, campoDestinoId) {
-        const targetInputId = campoDestinoId === 'edit-rutafoto' ? 'edit-nropat' : 'nropat';
-        const campoPatente = document.getElementById(targetInputId);
-        const statusEl = campoDestinoId === 'rutafoto' ? document.getElementById('ocrStatus') : null;
-
-        if (!campoPatente || campoPatente.value.trim()) return;
-
-        if (!('TextDetector' in window)) {
-            if (statusEl) {
-                statusEl.textContent = 'OCR nativo no disponible en este navegador (activá chrome://flags/#enable-experimental-web-platform-features o ingresá la patente manual).';
-            }
-            return;
-        }
-
-        try {
-            if (statusEl) statusEl.textContent = '🔍 Leyendo patente con OCR nativo del teléfono...';
-            const detector = new window.TextDetector();
-            const bloques = await detector.detect(sourceCanvas);
-            const textoDetectado = bloques.map(b => b.rawValue || '').join(' ');
-            const patente = extraerPatenteDesdeTexto(textoDetectado);
-
-            if (patente) {
-                campoPatente.value = patente;
-                if (targetInputId === 'nropat') {
-                    buscarDatosPatente();
-                }
-                if (statusEl) statusEl.textContent = `✅ Patente detectada: ${patente}`;
-            } else {
-                if (statusEl) statusEl.textContent = 'No se detectó una patente clara en la foto. Ingresala manualmente.';
-            }
-        } catch (err) {
-            console.warn('Error en TextDetector nativo:', err);
-            if (statusEl) statusEl.textContent = '';
         }
     }
 
@@ -535,9 +474,6 @@
                 if (campoDestino) campoDestino.value = nombreFinal;
                 if (campoDestinoId === 'rutafoto') limpiarBorradorDespuesDeFoto();
                 actualizarVista();
-
-                // Ejecutar OCR nativo del navegador sobre el canvas ya preparado
-                await ejecutarOCRNativo(canvas, campoDestinoId);
             } finally {
                 if (bitmap && typeof bitmap.close === 'function') bitmap.close();
                 canvas.width = 1;
@@ -601,7 +537,6 @@
         document.getElementById('operario').value = '';
         document.getElementById('trabajo').value = '';
         document.getElementById('rutafoto').value = '';
-        document.getElementById('ocrStatus').textContent = '';
         ponerFechaActual();
 
         actualizarVista();
